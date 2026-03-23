@@ -5,6 +5,10 @@ import { Controller, useForm } from 'react-hook-form';
 import { Alert, Button, Image, ImageBackground, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import useThemeStore from '../src/store/useThemeStore';
 
+
+import { updateProfile } from 'firebase/auth';
+import { auth } from '../firebaseConfig';
+
 const bgImage = require('../assets/images/bg.jpg');
 
 export default function SetupScreen() {
@@ -33,11 +37,29 @@ export default function SetupScreen() {
     }
   };
 
-  const onCompleteSetup = (data: any) => {
-    router.replace({
-      pathname: '/home',
-      params: { firstName: data.firstName, lastName: data.lastName, profilePhoto: image },
-    }); 
+ 
+  const onCompleteSetup = async (data: any) => {
+    try {
+      const user = auth.currentUser;
+
+      if (user) {
+        
+        await updateProfile(user, {
+          displayName: `${data.firstName} ${data.lastName}`,
+          photoURL: image 
+        });
+
+        console.log('Profile Updated in Firebase');
+        
+        
+        router.replace({
+          pathname: '/home',
+          params: { firstName: data.firstName, lastName: data.lastName, profilePhoto: image },
+        }); 
+      }
+    } catch (error: any) {
+      Alert.alert("Setup Error", error.message);
+    }
   };
 
   return (
@@ -68,7 +90,8 @@ export default function SetupScreen() {
               style={[styles.input, { backgroundColor: mode === 'light' ? '#fff' : '#444', color: mode === 'light' ? '#000' : '#fff' }]} 
               onChangeText={onChange} 
               value={value} 
-              placeholderTextColor={mode === 'light' ? '#000000' : '#ccc'} 
+              placeholder="Ex: John"
+              placeholderTextColor={mode === 'light' ? '#666' : '#ccc'} 
             />
           )}
           name="firstName"
@@ -83,7 +106,8 @@ export default function SetupScreen() {
               style={[styles.input, { backgroundColor: mode === 'light' ? '#fff' : '#444', color: mode === 'light' ? '#000' : '#fff' }]} 
               onChangeText={onChange} 
               value={value} 
-              placeholderTextColor={mode === 'light' ? '#000000' : '#ccc'} 
+              placeholder="Ex: Doe"
+              placeholderTextColor={mode === 'light' ? '#666' : '#ccc'} 
             />
           )}
           name="lastName"

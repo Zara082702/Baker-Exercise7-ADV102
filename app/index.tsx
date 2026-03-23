@@ -1,31 +1,64 @@
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Button, ImageBackground, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Button, ImageBackground, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import useThemeStore from '../src/store/useThemeStore';
+
+
+import * as Google from 'expo-auth-session/providers/google';
+import * as WebBrowser from 'expo-web-browser';
+import { GoogleAuthProvider, signInWithCredential, signInWithEmailAndPassword } from 'firebase/auth';
+import { auth } from '../firebaseConfig';
+
+
+WebBrowser.maybeCompleteAuthSession();
 
 const bgImage = require('../assets/images/bg.jpg');
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { colors, mode, toggleTheme } = useThemeStore(); // Get colors and mode
+  const { colors, mode, toggleTheme } = useThemeStore();
+
+  
+  const [request, response, promptAsync] = Google.useAuthRequest({
+ 
+    iosClientId: 'YOUR_IOS_CLIENT_ID.apps.googleusercontent.com',
+    androidClientId: 'YOUR_ANDROID_CLIENT_ID.apps.googleusercontent.com',
+    webClientId: '155457376121-lemm8gc8vro14etefbbo1c06jqh6vidk.apps.googleusercontent.com',
+    prompt: 'select_account',
+  });
+
+  useEffect(() => {
+    if (response?.type === 'success') {
+      const { id_token } = response.params;
+      const credential = GoogleAuthProvider.credential(id_token);
+      signInWithCredential(auth, credential)
+        .then(() => {
+          router.replace('/home');
+        })
+        .catch((error) => {
+          Alert.alert("Google Sign-In Error", error.message);
+        });
+    }
+  }, [response]);
 
   const { control, handleSubmit, formState: { errors } } = useForm({
     defaultValues: { email: '', password: '' }
   });
 
-  const onSubmit = (data: any) => {
-    console.log('Login Success:', data);
-    router.replace('/home'); 
+ 
+  const onSubmit = async (data: any) => {
+    try {
+      await signInWithEmailAndPassword(auth, data.email, data.password);
+      console.log('Login Success:', data.email);
+      router.replace('/home'); 
+    } catch (error: any) {
+      Alert.alert("Login Failed", error.message);
+    }
   };
 
   return (
     <ImageBackground source={bgImage} resizeMode="cover" style={styles.background}>
-      {/* THIS IS THE KEY CHANGE: 
-          We change the overlay's background color based on the theme.
-          We use 'rgba' or Hex with transparency so you can still see the image, 
-          but the "vibe" changes from Light to Dark.
-      */}
       <View style={[
         styles.overlay, 
         { backgroundColor: mode === 'light' ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.75)' }
@@ -40,7 +73,6 @@ export default function LoginScreen() {
           </Text>
         </Pressable>
 
-        {/* Text colors now react to the theme store */}
         <Text style={[styles.header, { color: colors.text }]}>Greetings!</Text>
         <Text style={[styles.subHeader, { color: colors.text }]}>
             Ready to get started? Log in to continue your journey.
@@ -51,7 +83,7 @@ export default function LoginScreen() {
           rules={{ required: 'Email is required' }}
           render={({ field: { onChange, value } }) => (
             <TextInput 
-              style={[styles.input, { backgroundColor: mode === 'light' ? '#f584ff' : '#333' }]} 
+              style={[styles.input, { backgroundColor: mode === 'light' ? '#f584ff' : '#333', color: colors.text }]} 
               onChangeText={onChange} 
               value={value} 
               placeholder="Email Address"
@@ -67,7 +99,7 @@ export default function LoginScreen() {
           rules={{ required: 'Password is required' }}
           render={({ field: { onChange, value } }) => (
             <TextInput 
-              style={[styles.input, { backgroundColor: mode === 'light' ? '#f584ff' : '#333' }]} 
+              style={[styles.input, { backgroundColor: mode === 'light' ? '#f584ff' : '#333', color: colors.text }]} 
               onChangeText={onChange} 
               value={value} 
               secureTextEntry 
@@ -80,6 +112,16 @@ export default function LoginScreen() {
 
         <View style={styles.buttonContainer}>
           <Button title="Sign In" onPress={handleSubmit(onSubmit)} color={colors.primary} />
+        </View>
+
+        
+        <View style={[styles.buttonContainer, { marginTop: 15 }]}>
+          <Button 
+            title="Sign In with Google" 
+            onPress={() => promptAsync()} 
+            color="#db4437" 
+            disabled={!request}
+          />
         </View>
 
         <Pressable onPress={() => router.push('/register')} style={styles.link}>
@@ -103,8 +145,8 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     marginBottom: 40,
   },
-  header: { fontSize: 32, fontWeight: 'bold', fontFamily: 'MyCustomFont' },
-  subHeader: { fontSize: 16, marginBottom: 30, fontWeight: '500', fontFamily: 'MyCustomFont' },
+  header: { fontSize: 32, fontWeight: 'bold' },
+  subHeader: { fontSize: 16, marginBottom: 30, fontWeight: '500' },
   input: { 
     borderWidth: 1, 
     padding: 15, 

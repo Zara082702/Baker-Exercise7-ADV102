@@ -1,8 +1,12 @@
 import { useRouter } from 'expo-router';
 import React from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Button, ImageBackground, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Button, ImageBackground, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import useThemeStore from '../src/store/useThemeStore';
+
+
+import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { auth } from '../firebaseConfig';
 
 const bgImage = require('../assets/images/bg.jpg');
 
@@ -15,7 +19,35 @@ export default function RegisterScreen() {
   });
 
   const pwd = watch('password');
-  const onSubmit = () => router.replace('/setup');
+
+ 
+  const onSubmit = async (data: any) => {
+    try {
+      
+      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+      
+      
+      console.log('User created:', userCredential.user.uid);
+      
+      
+      router.replace('/setup'); 
+    } catch (error: any) {
+      console.error("Firebase Error Code:", error.code);
+      
+      
+      let errorMessage = "An error occurred during registration.";
+      if (error.code === 'auth/email-already-in-use') {
+        errorMessage = "That email address is already in use!";
+      } else if (error.code === 'auth/weak-password') {
+        errorMessage = "The password is too weak (min 6 characters).";
+      } else if (error.code === 'auth/invalid-email') {
+        errorMessage = "Please enter a valid email address.";
+      }
+      
+      
+      Alert.alert("Registration Failed", errorMessage);
+    }
+  };
 
   return (
     <ImageBackground source={bgImage} resizeMode="cover" style={styles.background}>
@@ -28,7 +60,13 @@ export default function RegisterScreen() {
         
         <Controller
           control={control}
-          rules={{ required: 'Email is required' }}
+          rules={{ 
+            required: 'Email is required',
+            pattern: {
+                value: /\S+@\S+\.\S+/,
+                message: "Entered value does not match email format"
+            }
+          }}
           render={({ field: { onChange, value } }) => (
             <TextInput 
               style={[styles.input, { backgroundColor: mode === 'light' ? '#c96fd1' : '#333', color: mode === 'light' ? '#000' : '#fff' }]} 
@@ -36,6 +74,8 @@ export default function RegisterScreen() {
               value={value} 
               placeholder="Email" 
               placeholderTextColor={mode === 'light' ? '#000000' : '#ccc'}
+              autoCapitalize="none"
+              keyboardType="email-address"
             />
           )}
           name="email"
@@ -43,7 +83,10 @@ export default function RegisterScreen() {
 
         <Controller
           control={control}
-          rules={{ required: 'Password is required' }}
+          rules={{ 
+            required: 'Password is required',
+            minLength: { value: 6, message: 'Password must be at least 6 characters' }
+          }}
           render={({ field: { onChange, value } }) => (
             <TextInput 
               style={[styles.input, { backgroundColor: mode === 'light' ? '#c96fd1' : '#333', color: mode === 'light' ? '#000' : '#fff' }]} 
@@ -79,6 +122,12 @@ export default function RegisterScreen() {
         <View style={styles.buttonWrapper}>
           <Button title="Register" onPress={handleSubmit(onSubmit)} color={colors.primary} />
         </View>
+
+        <Pressable onPress={() => router.back()} style={{ marginTop: 20, alignItems: 'center' }}>
+          <Text style={{ color: colors.text, fontWeight: 'bold', fontFamily: 'MyCustomFont' }}>
+            Already have an account? Log In
+          </Text>
+        </Pressable>
       </View>
     </ImageBackground>
   );
